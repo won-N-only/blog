@@ -8,13 +8,13 @@ title: Home
 
 ## 카테고리
 
-- **Backend** — MongoDB, Redis, Node, AWS
-- **Architecture** — 설계와 구조에 대한 고민
-- **Troubleshooting** — 삽질과 해결의 기록
-- **Books** — 읽은 책 정리
-- **Conference** — 컨퍼런스 후기
-- **Daily** — 일상적인 개발 기록
+- **troubleshooting** — 시행착오: 문제 → 원인 → 해결
+- **cs** — CS 개념 정리
+- **dev** — 구현·설계 경험
+- **etc** — 회고, 컨퍼런스, 책
 
-첫 글: [[MongoDB 시작하기]]
+기술별로 보려면 태그를 이용하세요.
+
+첫 글: [[샘플 포스트]]
 
 왼쪽 탐색기(Explorer)에서 전체 글을 볼 수 있습니다.
