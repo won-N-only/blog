@@ -1,3 +1,41 @@
 @use "./variables.scss" as *;
 
-// put your custom CSS here!
+// Code block language label (from ```lang)
+figure[data-rehype-pretty-code-figure] > pre[data-language]::before {
+  content: attr(data-language);
+  position: absolute;
+  top: 0.4rem;
+  right: 0.6rem;
+  z-index: 1;
+  font-family: var(--codeFont);
+  font-size: 0.7rem;
+  line-height: 1;
+  text-transform: lowercase;
+  color: var(--gray);
+  background: var(--light);
+  border: 1px solid var(--lightgray);
+  border-radius: 4px;
+  padding: 0.2rem 0.4rem;
+  pointer-events: none;
+}
+
+figure[data-rehype-pretty-code-figure] > pre[data-language] {
+  padding-top: 1.6rem;
+}
+
+// Mermaid: keep diagram readable after client render
+pre:has(> code.mermaid) {
+  background: var(--light);
+  overflow-x: auto;
+
+  code.mermaid {
+    display: flex;
+    justify-content: center;
+    padding: 1rem 0.5rem;
+
+    svg {
+      max-width: 100%;
+      height: auto;
+    }
+  }
+}
