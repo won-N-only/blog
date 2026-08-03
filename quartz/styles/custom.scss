@@ -1,5 +1,46 @@
 @use "./variables.scss" as *;
 
+// Explorer: no desktop fold toggle; tree always visible
+@media all and (min-width: 801px) {
+  .explorer > button.desktop-explorer {
+    display: none !important;
+  }
+
+  .explorer.collapsed {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: hidden;
+  }
+
+  .explorer.collapsed > .explorer-content {
+    display: block;
+  }
+}
+
+// Collapse headers were clipped by flex-shrink + sibling pressure
+.toc > button.toc-header {
+  flex-shrink: 0;
+}
+
+@media all and (min-width: 801px) {
+  .toc:has(> button.toc-header.collapsed) {
+    flex: 0 0 auto;
+    min-height: 1.5rem;
+    overflow: visible;
+  }
+
+  .toc:has(> button.toc-header.collapsed) > .toc-content {
+    display: none;
+  }
+}
+
+// Recent notes: smaller post titles
+.recent-notes > ul.recent-ul > li .section > .desc > h3 {
+  font-size: 0.9rem;
+  line-height: 1.35;
+  margin: 0;
+}
+
 // Code block language label (from ```lang)
 figure[data-rehype-pretty-code-figure] > pre[data-language]::before {
   content: attr(data-language);
@@ -23,15 +64,17 @@ figure[data-rehype-pretty-code-figure] > pre[data-language] {
   padding-top: 1.6rem;
 }
 
-// Mermaid: keep diagram readable after client render
+// Mermaid: undo pre>code { display:grid } from base.scss — grid/flex
+// breaks SVG layout after client-side mermaid.run().
 pre:has(> code.mermaid) {
   background: var(--light);
   overflow-x: auto;
 
-  code.mermaid {
-    display: flex;
-    justify-content: center;
+  > code.mermaid {
+    display: block !important;
     padding: 1rem 0.5rem;
+    text-align: center;
+    overflow-x: auto;
 
     svg {
       max-width: 100%;

@@ -6,6 +6,7 @@ type ExplorerNode = Parameters<NonNullable<ExplorerOptions["sortFn"]>>[0]
 type RecentNotesPage = Parameters<NonNullable<RecentNotesOptions["filter"]>>[0]
 
 ExternalPlugin.Explorer({
+  title: "",
   // folders first; within files, higher number (newer post) first
   sortFn: (a: ExplorerNode, b: ExplorerNode) => {
     if (a.isFolder && !b.isFolder) return -1

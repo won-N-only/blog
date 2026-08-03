@@ -161,12 +161,14 @@ plugins:
       position: left
       priority: 50
   - source: github:quartz-community/graph
-    enabled: true
+    enabled: false
     layout:
       position: right
       priority: 10
   - source: github:quartz-community/search
-    enabled: true
+    enabled: false
+    options:
+      enablePreview: false
     layout:
       position: left
       priority: 20
@@ -237,8 +239,8 @@ plugins:
       hideTagPages: true
       hideFolderPages: true
     layout:
-      position: left
-      priority: 45
+      position: right
+      priority: 40
   - source: github:quartz-community/spacer
     enabled: true
     options: {}
