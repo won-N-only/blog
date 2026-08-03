@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=./quartz/plugins/quartz-plugins.schema.json
 configuration:
-  pageTitle: won-N-only 기술 블로그
+  pageTitle: 김재원의 블로그
   pageTitleSuffix: ""
   enableSPA: true
   enablePopovers: true
