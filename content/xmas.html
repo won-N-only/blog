@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ASCII Christmas Tree</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #04061a;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script>
+      const cv = document.getElementById("c"),
+        ctx = cv.getContext("2d")
+      let W, H, S, F, CW, CH, COLS, ROWS, cx, TOP, TH, R
+      let zbuf,
+        chr,
+        col,
+        alp,
+        stamp,
+        fid = 0,
+        used = []
+
+      function resize() {
+        const d = Math.min(devicePixelRatio || 1, 2)
+        W = cv.width = innerWidth * d
+        H = cv.height = innerHeight * d
+        S = Math.min(W, H * 0.85) / 100
+        F = Math.max(8, Math.round(S * 1.5))
+        CW = F * 0.62
+        CH = F * 1.2 // 터미널 셀 크기
+        COLS = Math.ceil(W / CW)
+        ROWS = Math.ceil(H / CH)
+        const n = COLS * ROWS
+        zbuf = new Float32Array(n)
+        chr = new Array(n)
+        col = new Array(n)
+        alp = new Float32Array(n)
+        stamp = new Int32Array(n)
+        cx = W / 2
+        TOP = H * 0.15
+        TH = H * 0.65
+        R = Math.min(TH * 0.36, W * 0.42)
+      }
+      addEventListener("resize", resize)
+      resize()
+
+      const rnd = (a, b) => a + Math.random() * (b - a)
+      const pick = (s) => s[(Math.random() * s.length) | 0]
+      const snapX = (x) => Math.round(x / CW) * CW,
+        snapY = (y) => Math.round(y / CH) * CH
+
+      // 터미널 그리드 버퍼: 셀당 글자 하나, 깊이(z) 큰 게 이김
+      function put(x, y, c, color, a, z = 0) {
+        if (c === " ") return
+        const ci = Math.round(x / CW),
+          ri = Math.round(y / CH)
+        if (ci < 0 || ri < 0 || ci >= COLS || ri >= ROWS) return
+        const i = ri * COLS + ci
+        if (stamp[i] !== fid) {
+          stamp[i] = fid
+          used.push(i)
+          zbuf[i] = -1e9
+        }
+        if (z < zbuf[i]) return
+        zbuf[i] = z
+        chr[i] = c
+        col[i] = color
+        alp[i] = a
+      }
+      function flush() {
+        ctx.font = `bold ${F}px monospace`
+        for (const i of used) {
+          ctx.globalAlpha = alp[i]
+          ctx.fillStyle = col[i]
+          ctx.fillText(chr[i], (i % COLS) * CW, ((i / COLS) | 0) * CH)
+        }
+      }
+      function block(lines, x, y, color, z, a = 0.95, maxY = Infinity, solid = false) {
+        const x0 = snapX(x),
+          y0 = snapY(y)
+        lines.forEach((l, r) => {
+          const yy = y0 + r * CH
+          if (yy >= maxY) return
+          for (let k = 0; k < l.length; k++) {
+            // solid: 빈칸도 셀을 차지해서 뒤 트리 글자를 가림 (터미널 창처럼 박스로 잘림)
+            const c = solid && l[k] === " " ? "\u00a0" : l[k]
+            put(x0 + k * CW, yy, c, color, a, z)
+          }
+        })
+      }
+
+      function sprite(color) {
+        const c = document.createElement("canvas")
+        c.width = c.height = 64
+        const g = c.getContext("2d"),
+          gr = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+        gr.addColorStop(0, color)
+        gr.addColorStop(1, "rgba(0,0,0,0)")
+        g.fillStyle = gr
+        g.fillRect(0, 0, 64, 64)
+        return c
+      }
+      const GLOW_W = sprite("rgba(255,240,190,0.9)"),
+        GLOW_Y = sprite("rgba(255,200,80,0.9)"),
+        GLOW_B = sprite("rgba(140,170,255,0.6)")
+
+      const LEAF = "#@%&*8$+="
+      const ORN = [
+        ["0", "#ff5a8a"],
+        ["o", "#5ad1ff"],
+        ["#", "#ffb347"],
+        ["@", "#c77dff"],
+        ["0", "#ffe066"],
+      ]
+      const ORN_GLOW = {}
+      ORN.forEach(([, c]) => (ORN_GLOW[c] = sprite(c)))
+      const tree = []
+      for (let i = 0; i < 2600; i++) {
+        const o = Math.random() < 0.04 ? pick(ORN) : null
+        tree.push({
+          y: Math.sqrt(Math.random()),
+          r: Math.sqrt(Math.random()),
+          a: rnd(0, 6.283),
+          tw: rnd(0, 6.283),
+          c: o ? o[0] : pick(LEAF),
+          col: o ? o[1] : null,
+          fs: o ? o[1] : `hsl(${rnd(105, 150) | 0},70%,${rnd(25, 55) | 0}%)`,
+        })
+      }
+
+      const STAR = [],
+        SEG = (2 * Math.PI) / 5
+      while (STAR.length < 160) {
+        const x = rnd(-1, 1),
+          y = rnd(-1, 1),
+          th = Math.atan2(y, x) + Math.PI / 2
+        const k = (((th % SEG) + SEG) % SEG) / SEG
+        if (Math.hypot(x, y) < 0.42 + 0.58 * Math.abs(1 - 2 * k))
+          STAR.push({ x, y, c: pick("*+#@"), p: rnd(0, 6.283) })
+      }
+
+      const SNOW = Array.from({ length: 140 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        v: rnd(0.02, 0.06),
+        c: pick(".*+"),
+        p: rnd(0, 6.283),
+      }))
+      const SLEIGH = [
+        "             Y Y    Y Y ",
+        " __[_]__    (o o)> (o o)>",
+        "|  ho!  |~~~/|||\\~~/|||\\ ",
+        " \\_____/    /  \\   /  \\  ",
+      ]
+      const GIFT = ["  \\ /  ", "[==#==]", "[  #  ]", "[__#__]"]
+      const GIFTS = [
+        {
+          color: "#5aa9ff",
+          off: -0.55,
+          itemCol: "#e6c08a",
+          item: [" ()_() ", " (o.o) ", "o(> <)o", " 지은강아지양!! "],
+        },
+        {
+          color: "#ff9f43",
+          off: 0,
+          itemCol: "#ffd6e0",
+          item: ["  i i i  ", " |~~~~~| ", " |*~*~*| ", " |_____| "],
+        },
+        {
+          color: "#ff5a6e",
+          off: 0.55,
+          itemCol: "#ff6b8a",
+          item: [
+            "  MERRY XMAS!  ",
+            " .:::.   .:::. ",
+            ":::::::.:::::::",
+            "':::::::::::::'",
+            "  ':::::::::'  ",
+            "    ':::::'    ",
+            "      ':'      ",
+          ],
+        },
+      ].map((g) => {
+        const w = Math.max(...g.item.map((l) => l.length)),
+          pad = " ".repeat(w + 2)
+        return {
+          ...g,
+          item: [pad, ...g.item.map((l) => " " + l.padEnd(w) + " ")],
+          open: false,
+          at: 0,
+          rect: null,
+        }
+      })
+      const burst = []
+      const CONFETTI = ["#ff5a8a", "#5ad1ff", "#ffe066", "#c77dff", "#7dff9a"]
+
+      function hit(e) {
+        const d = cv.width / innerWidth,
+          x = e.clientX * d,
+          y = e.clientY * d
+        return GIFTS.find(
+          (g) => g.rect && x >= g.rect[0] && x <= g.rect[2] && y >= g.rect[1] && y <= g.rect[3],
+        )
+      }
+      cv.addEventListener("pointermove", (e) => {
+        cv.style.cursor = hit(e) ? "pointer" : "default"
+      })
+      cv.addEventListener("click", (e) => {
+        const g = hit(e)
+        if (!g) return
+        g.open = !g.open
+        g.at = performance.now() / 1000
+        if (!g.open) return
+        const bx = (g.rect[0] + g.rect[2]) / 2,
+          by = g.rect[1]
+        for (let i = 0; i < 50; i++)
+          burst.push({
+            x: bx,
+            y: by,
+            vx: rnd(-40, 40) * S,
+            vy: rnd(-70, -25) * S,
+            life: 1,
+            c: pick("*+.o#"),
+            col: pick(CONFETTI),
+          })
+      })
+      const trail = []
+      const glows = [] // 텍스트 위에 얹을 glow 목록
+
+      let last = performance.now()
+      function frame(now) {
+        const t = now / 1000,
+          dt = Math.min(0.05, (now - last) / 1000)
+        last = now
+        fid++
+        used.length = 0
+        glows.length = 0
+
+        // 눈 (가장 뒤)
+        for (const s of SNOW) {
+          s.y += s.v * dt
+          s.x += Math.sin(t + s.p) * 0.0003
+          if (s.y > 1) {
+            s.y = 0
+            s.x = Math.random()
+          }
+          put(s.x * W, s.y * H, s.c, "#cfe0ff", 0.35 + 0.35 * Math.sin(t * 2 + s.p), -100)
+        }
+
+        // 달
+        const mx = W * 0.84,
+          my = H * 0.13,
+          mr = F * 6
+        for (let r = -Math.ceil(mr / CH); r <= Math.ceil(mr / CH); r++)
+          for (let c = -Math.ceil(mr / CW); c <= Math.ceil(mr / CW); c++) {
+            const dx = c * CW,
+              dy = r * CH,
+              d = Math.hypot(dx, dy)
+            if (d > mr) continue
+            put(
+              snapX(mx) + dx,
+              snapY(my) + dy,
+              d > mr - CW * 1.5 ? "+" : "+=:*"[(c * 7 + r * 13) & 3],
+              "#b8c8ff",
+              0.3 + 0.7 * (0.5 - (0.5 * dx) / mr),
+              -90,
+            )
+          }
+        glows.push([GLOW_B, mx, my, mr * 1.8, 0.5])
+
+        // 썰매 + 꼬리
+        const sw = SLEIGH[0].length * CW
+        const sx = ((t * W * 0.06) % (W + sw * 2)) - sw,
+          sy = H * 0.24 + Math.sin(t) * S * 2
+        for (let i = 0; i < 2; i++)
+          trail.push({
+            x: sx + rnd(0, S * 2),
+            y: sy + CH * 2 + rnd(-S, S),
+            vx: rnd(-20, -5) * S,
+            vy: rnd(-2, 2) * S,
+            life: 1,
+          })
+        for (let i = trail.length - 1; i >= 0; i--) {
+          const p = trail[i]
+          p.life -= dt * 0.8
+          p.x += p.vx * dt
+          p.y += p.vy * dt
+          if (p.life <= 0) {
+            trail.splice(i, 1)
+            continue
+          }
+          put(p.x, p.y, p.life > 0.6 ? "*" : ".", "#ffd56b", p.life, -60)
+        }
+        block(SLEIGH, sx, sy, "#ffe0e0", -50)
+
+        // 트리: 깊이 = sin(각도) * 반지름
+        for (const p of tree) {
+          const a = p.a + t * 0.3,
+            z = Math.sin(a)
+          if (!p.col && Math.random() < 0.004) p.c = pick(LEAF)
+          const rr = p.r * p.y,
+            x = cx + Math.cos(a) * rr * R,
+            y = TOP + p.y * TH
+          let al = 0.35 + (0.65 * (z + 1)) / 2
+          if (p.col) {
+            al *= 0.55 + 0.45 * Math.sin(t * 4 + p.tw)
+            if (z > 0) glows.push([ORN_GLOW[p.col], snapX(x), snapY(y), S * 1.6, al * 0.35])
+          }
+          put(x, y, p.c, p.fs, al, z * rr)
+        }
+
+        // 나선: 트리 바깥면에 있어서 뒤쪽은 잎에 자연스럽게 가려짐
+        const N = 300,
+          TURNS = 5.5,
+          head = (t * 0.12) % 1
+        for (let i = 0; i < N; i++) {
+          const s = 0.04 + (0.96 * i) / N,
+            a = s * TURNS * 6.283 - t * 1.1,
+            z = Math.sin(a)
+          const x = cx + Math.cos(a) * s * R * 1.08,
+            y = TOP + s * TH
+          let b = z > 0 ? 1 : 0.3
+          const d = Math.abs(s - head)
+          if (d < 0.05) b *= 1 + 1.2 * (1 - d / 0.05)
+          put(x, y, i & 1 ? "*" : "+", "#fff6d8", Math.min(1, 0.85 * b), z * s * 1.08 + 0.01)
+          // glow는 앞면만, 양 끝(꺾이는 지점)은 점이 몰리니 |z|로 약하게
+          if (z > 0) glows.push([GLOW_W, snapX(x), snapY(y), S * (1.2 + s), 0.12 * b * Math.abs(z)])
+        }
+
+        // 별
+        const stx = cx,
+          sty = TOP - S * 3,
+          ss = S * 5,
+          pulse = 0.8 + 0.2 * Math.sin(t * 2)
+        for (const p of STAR)
+          put(
+            stx + p.x * ss,
+            sty + p.y * ss * 0.9,
+            p.c,
+            "#ffd54a",
+            0.6 + 0.4 * Math.sin(t * 5 + p.p),
+            100,
+          )
+        glows.push([GLOW_Y, stx, sty, ss * 2.5, 0.55 * pulse])
+
+        // 선물
+        const gw = GIFT[0].length * CW,
+          gy = TOP + TH + CH
+        for (const g of GIFTS) {
+          const gx = cx + g.off * R - gw / 2,
+            x0 = snapX(gx),
+            y0 = snapY(gy)
+          g.rect = [x0 - CW, y0 - CH, x0 + gw, y0 + CH * 4]
+          if (!g.open) {
+            block(GIFT, gx, gy, g.color, 0)
+            continue
+          }
+          const p = Math.min(1, (t - g.at) / 0.7),
+            e = 1 - Math.pow(1 - p, 3)
+          block(GIFT.slice(2), gx, gy + 2 * CH, g.color, 0) // 상자 몸통
+          if (p < 1) block(GIFT.slice(0, 2), gx, gy - e * CH * 4, g.color, 40, 1 - p) // 뚜껑 날아감
+          const iw = Math.max(...g.item.map((l) => l.length)) * CW
+          block(
+            g.item,
+            gx + gw / 2 - iw / 2,
+            gy + 2 * CH - e * (g.item.length + 1) * CH, // 선물 올라옴
+            g.itemCol,
+            50,
+            0.3 + 0.7 * e,
+            y0 + 1.5 * CH,
+            true,
+          )
+        }
+        if (!GIFTS.some((g) => g.open)) {
+          const hint = "[ click the gifts ]"
+          block(
+            [hint],
+            cx - (hint.length * CW) / 2,
+            gy + CH * 5,
+            "#9fb0e0",
+            0,
+            0.4 + 0.3 * Math.sin(t * 3),
+          )
+        }
+        for (let i = burst.length - 1; i >= 0; i--) {
+          const b = burst[i]
+          b.life -= dt * 0.7
+          b.vy += 60 * S * dt
+          b.x += b.vx * dt
+          b.y += b.vy * dt
+          if (b.life <= 0) {
+            burst.splice(i, 1)
+            continue
+          }
+          put(b.x, b.y, b.c, b.col, b.life, 60)
+        }
+
+        // 렌더: 배경 → 그리드 텍스트 → glow
+        ctx.globalAlpha = 1
+        ctx.globalCompositeOperation = "source-over"
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        const bg = ctx.createRadialGradient(cx, H * 0.45, 0, cx, H * 0.45, Math.max(W, H) * 0.75)
+        bg.addColorStop(0, "#16204a")
+        bg.addColorStop(1, "#04061a")
+        ctx.fillStyle = bg
+        ctx.fillRect(0, 0, W, H)
+        flush()
+        ctx.globalCompositeOperation = "lighter"
+        for (const [img, x, y, r, a] of glows) {
+          ctx.globalAlpha = a
+          ctx.drawImage(img, x - r, y - r, r * 2, r * 2)
+        }
+        ctx.globalCompositeOperation = "source-over"
+
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    </script>
+  </body>
+</html>
